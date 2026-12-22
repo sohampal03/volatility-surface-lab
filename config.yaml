@@ -1,0 +1,19 @@
+# All settings live here, so there are no magic numbers in the code.
+database: data/vollab.duckdb
+
+options:
+  ticker: "^SPX"          # European-style and cash-settled: parity and Black-76 apply cleanly
+  min_days: 5             # ignore expiries closer than this
+  # For each target, the nearest listed expiry is downloaded.
+  target_days: [7, 14, 30, 45, 60, 90, 120, 180, 270, 365]
+
+download:
+  pause_seconds: 0.3      # polite gap between Yahoo requests
+  attempts: 3
+  backoff_seconds: 1.0    # doubles after each failed attempt
+  timeout_seconds: 20
+
+history:
+  start: "1990-01-01"
+  tickers: ["^GSPC", "^VIX"]
+  fred_series: [DTB3, DGS1MO, DGS3MO, DGS6MO, DGS1, DGS2]

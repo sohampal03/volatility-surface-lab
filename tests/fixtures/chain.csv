@@ -1,0 +1,4 @@
+contractSymbol,lastTradeDate,strike,lastPrice,bid,ask,change,percentChange,volume,openInterest,impliedVolatility,inTheMoney,contractSize,currency
+SPX270115C00100000,2027-01-04 15:00:00+00:00,100,4.0,3.9,4.1,0,0,10,50,0.2,True,REGULAR,USD
+SPXW270115C00100000,2027-01-04 15:00:00+00:00,100,4.2,4.1,4.3,0,0,,20,0.2,True,REGULAR,USD
+SPX270115P00100000,2027-01-04 15:00:00+00:00,100,3.0,2.9,3.1,0,0,5,,0.2,False,REGULAR,USD
