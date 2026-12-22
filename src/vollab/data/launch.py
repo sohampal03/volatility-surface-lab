@@ -12,6 +12,8 @@ from vollab.data import fred, storage, yahoo
 
 log = logging.getLogger(__name__)
 
+BILL_SERIES = "DTB3"  # the 3-month Treasury bill, used to finance the hedging backtest
+
 
 @dataclass
 class LaunchData:
@@ -21,6 +23,7 @@ class LaunchData:
     options: pd.DataFrame
     yields: dict[str, float]
     history: dict[str, pd.DataFrame]
+    bill_rate: pd.DataFrame
     problems: list[str]
 
 
@@ -62,7 +65,8 @@ def refresh(config: dict[str, Any]) -> LaunchData:
                 storage.save_history(db, table, result)
         latest = storage.latest_snapshot(db)
         yields = storage.latest_yields(db)
+        bill_rate = storage.load_rate(db, BILL_SERIES)
         daily = {ticker: storage.load_daily(db, ticker) for ticker in history["tickers"]}
 
     snapshot, options = latest if latest else (None, pd.DataFrame())
-    return LaunchData(snapshot, options, yields, daily, problems)
+    return LaunchData(snapshot, options, yields, daily, bill_rate, problems)

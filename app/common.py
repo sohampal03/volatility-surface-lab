@@ -10,7 +10,7 @@ from vollab.data import launch
 from vollab.smile import Analysis, analyse
 from vollab.surface import Slice, fit_surface
 
-BLUE, ORANGE = "#257de0", "#f47230"
+BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
 
 

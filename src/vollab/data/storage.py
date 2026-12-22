@@ -110,3 +110,10 @@ def latest_yields(db: duckdb.DuckDBPyConnection) -> dict[str, float]:
     """Return the most recent value of each Treasury series, in percent."""
     rows = db.execute("SELECT series, arg_max(value, date) FROM rates_daily GROUP BY series")
     return dict(rows.fetchall())
+
+
+def load_rate(db: duckdb.DuckDBPyConnection, series: str) -> pd.DataFrame:
+    """Return the stored history of one rate, in percent, oldest first."""
+    return db.execute(
+        "SELECT date, value FROM rates_daily WHERE series = ? ORDER BY date", [series]
+    ).df()

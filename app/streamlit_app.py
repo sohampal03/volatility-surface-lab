@@ -15,5 +15,6 @@ st.navigation(
         st.Page("views/surface.py", title="4. Surface and arbitrage"),
         st.Page("views/measures.py", title="5. Desk measures"),
         st.Page("views/premium.py", title="6. Risk premium"),
+        st.Page("views/hedging.py", title="7. Hedging lab"),
     ]
 ).run()
