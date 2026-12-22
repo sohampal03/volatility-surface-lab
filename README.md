@@ -3,7 +3,7 @@
 Option prices contain a forecast of how much the market expects the S&P 500 to move. This project
 extracts that forecast, checks it for errors, and tests what happens when you sell it and hedge.
 
-**Status:** step 1 of 7 (data) is built. Results and figures will be added as each step is finished.
+**Status:** steps 1 (data) and 2 (pricing) of 7 are built. Results and figures will be added as each step is finished.
 
 ## Run it
 
