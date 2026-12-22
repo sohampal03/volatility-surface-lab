@@ -3,10 +3,12 @@
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from plotly.colors import sample_colorscale
 
 from vollab.config import load_config
 from vollab.data import launch
 from vollab.smile import Analysis, analyse
+from vollab.surface import Slice, fit_surface
 
 BLUE, ORANGE = "#257de0", "#f47230"
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
@@ -23,6 +25,18 @@ def analysis_once() -> Analysis:
     """Turn the launch data into forwards and implied vols, once per launch."""
     data = load_once()
     return analyse(data.options, data.snapshot["quote_ts"], data.yields, load_config())
+
+
+@st.cache_resource(show_spinner="Fitting the curves...")
+def surface_once(repair: bool) -> tuple[list[Slice], list[str]]:
+    """Fit every smile, once per launch for each setting of the repair switch."""
+    return fit_surface(analysis_once().points, load_config()["svi"], repair)
+
+
+def blue_shades(count: int) -> list[str]:
+    """Return blues from light to dark, for things with a natural order such as maturity."""
+    positions = [i / max(count - 1, 1) for i in range(count)]
+    return sample_colorscale(["#8fbdf0", "#257de0", "#0a2f5c"], positions)
 
 
 def stop_without_data() -> None:

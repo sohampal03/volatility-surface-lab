@@ -29,3 +29,7 @@ forward:
   min_pairs: 5                # call-put pairs needed for a fit
   max_rate_gap: 0.005         # 50 bp against Treasuries
   max_standard_errors: 2      # the gap must also be larger than the fit's own noise
+
+svi:
+  min_points: 8               # quotes needed to fit a curve
+  max_standard_deviations: 6  # ignore strikes further out than this when fitting
