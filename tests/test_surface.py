@@ -6,7 +6,7 @@ import pytest
 
 from vollab.config import load_config
 from vollab.pricing import black76_price
-from vollab.surface import calendar_report, fit_surface
+from vollab.surface import calendar_report, fit_surface, measures_report, one_per_date
 from vollab.svi import SVI
 
 SETTINGS = load_config()["svi"]
@@ -75,3 +75,19 @@ def test_strikes_too_many_standard_deviations_away_are_not_fitted():
     points.loc[0, "k"] = -5.0
     slices, _ = fit_surface(points, SETTINGS)
     assert len(slices[0].points) == len(points) - 1
+
+
+def test_one_smile_per_date_and_a_measures_row_for_each():
+    points = pd.concat(
+        [
+            make_points(SHORT, 0.1, "2027-02-19", root="SPX", count=41),
+            make_points(SHORT, 0.1007, "2027-02-19", root="SPXW", count=21),
+            make_points(LONG, 0.3, "2027-04-01"),
+        ]
+    )
+    slices, _ = fit_surface(points, SETTINGS)
+    assert [s.root for s in one_per_date(slices)] == ["SPX", "SPXW"]
+    report = measures_report(slices)
+    assert len(report) == 3
+    assert report.loc[0, "atm_vol"] == pytest.approx(SHORT.vol(0, 0.1), abs=1e-4)
+    assert (report["rr25"] < 0).all()

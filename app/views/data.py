@@ -92,8 +92,8 @@ st.markdown(
 | 2. Pricing | What is an option worth for a given volatility? | Built |
 | 3. Implied volatility | What volatility does each price imply? | Built |
 | 4. Smile and arbitrage | Is there one consistent curve through the points? | Built |
-| 5. Desk measures | How would a trader summarise the surface? | Next |
-| 6. Risk premium | Is implied volatility usually higher than what happens? | Planned |
+| 5. Desk measures | How would a trader summarise the surface? | Built |
+| 6. Risk premium | Is implied volatility usually higher than what happens? | Next |
 | 7. Hedging lab | What do you earn by selling options and hedging? | Planned |
 """
 )

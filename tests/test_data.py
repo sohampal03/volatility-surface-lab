@@ -218,3 +218,4 @@ def test_launch_falls_back_to_saved_data(tmp_path, snapshot, monkeypatch):
     offline = launch.refresh(config)
     assert offline.snapshot["spot"] == 101.5
     assert len(offline.problems) == 3
+    assert offline.history["^VIX"].empty

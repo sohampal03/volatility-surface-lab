@@ -13,5 +13,6 @@ st.navigation(
         st.Page("views/pricing.py", title="2. Pricing and Greeks"),
         st.Page("views/smile.py", title="3. Volatility smile"),
         st.Page("views/surface.py", title="4. Surface and arbitrage"),
+        st.Page("views/measures.py", title="5. Desk measures"),
     ]
 ).run()

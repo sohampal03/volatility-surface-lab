@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from vollab.arbitrage import calendar_gaps, quote_violations
+from vollab.metrics import desk_measures
 from vollab.svi import WIDE_GRID, Fit, fit_svi
 
 
@@ -71,6 +72,26 @@ def fit_surface(
             )
         )
     return sorted(slices, key=lambda s: s.T), skipped
+
+
+def one_per_date(slices: list[Slice]) -> list[Slice]:
+    """Where SPX and SPXW share a date, keep the smile with more quotes."""
+    best: dict[pd.Timestamp, Slice] = {}
+    for item in slices:
+        if item.expiry not in best or len(item.points) > len(best[item.expiry].points):
+            best[item.expiry] = item
+    return list(best.values())
+
+
+def measures_report(slices: list[Slice]) -> pd.DataFrame:
+    """Return the desk measures of every smile, one row each."""
+    return pd.DataFrame(
+        [
+            {"label": s.label, "expiry": s.expiry, "days": s.T * 365, "T": s.T}
+            | desk_measures(s.fit.curve, s.T, s.k_range)
+            for s in slices
+        ]
+    )
 
 
 def calendar_report(slices: list[Slice]) -> pd.DataFrame:

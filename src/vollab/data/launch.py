@@ -20,6 +20,7 @@ class LaunchData:
     snapshot: dict[str, Any] | None
     options: pd.DataFrame
     yields: dict[str, float]
+    history: dict[str, pd.DataFrame]
     problems: list[str]
 
 
@@ -61,6 +62,7 @@ def refresh(config: dict[str, Any]) -> LaunchData:
                 storage.save_history(db, table, result)
         latest = storage.latest_snapshot(db)
         yields = storage.latest_yields(db)
+        daily = {ticker: storage.load_daily(db, ticker) for ticker in history["tickers"]}
 
     snapshot, options = latest if latest else (None, pd.DataFrame())
-    return LaunchData(snapshot, options, yields, problems)
+    return LaunchData(snapshot, options, yields, daily, problems)

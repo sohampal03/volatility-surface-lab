@@ -17,7 +17,7 @@ from common import (
 )
 
 from vollab.arbitrage import density
-from vollab.surface import calendar_report
+from vollab.surface import calendar_report, one_per_date
 
 st.title("Step 4: one consistent surface")
 st.write(
@@ -106,13 +106,7 @@ st.write(
     "never cross. If they did, a longer option would be too cheap next to a shorter one: "
     "**calendar arbitrage**."
 )
-# One line per date: where SPX and SPXW share a date, show the one with more quotes.
-per_date = {}
-for item in slices:
-    current = per_date.get(item.expiry)
-    if current is None or len(item.points) > len(current.points):
-        per_date[item.expiry] = item
-shown = list(per_date.values())
+shown = one_per_date(slices)
 calendar = new_chart("Log-moneyness k = ln(K/F)", "Total variance", height=460)
 for item, shade in zip(shown, blue_shades(len(shown)), strict=True):
     k = np.linspace(*item.k_range, 101)
