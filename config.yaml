@@ -33,3 +33,6 @@ forward:
 svi:
   min_points: 8               # quotes needed to fit a curve
   max_standard_deviations: 6  # ignore strikes further out than this when fitting
+
+risk_premium:
+  window: 21                  # trading days in "one month"

@@ -14,5 +14,6 @@ st.navigation(
         st.Page("views/smile.py", title="3. Volatility smile"),
         st.Page("views/surface.py", title="4. Surface and arbitrage"),
         st.Page("views/measures.py", title="5. Desk measures"),
+        st.Page("views/premium.py", title="6. Risk premium"),
     ]
 ).run()
