@@ -63,10 +63,20 @@ def refresh(config: dict[str, Any]) -> LaunchData:
             else:
                 table = "rates_daily" if name == "Treasury rates" else "underlying_daily"
                 storage.save_history(db, table, result)
-        latest = storage.latest_snapshot(db)
-        yields = storage.latest_yields(db)
-        bill_rate = storage.load_rate(db, BILL_SERIES)
-        daily = {ticker: storage.load_daily(db, ticker) for ticker in history["tickers"]}
 
-    snapshot, options = latest if latest else (None, pd.DataFrame())
-    return LaunchData(snapshot, options, yields, daily, bill_rate, problems)
+    return read_saved(config, problems)
+
+
+def read_saved(config: dict[str, Any], problems: list[str] | None = None) -> LaunchData:
+    """Read the newest good data that is already saved. Downloads nothing."""
+    with storage.connect(config["database"]) as db:
+        latest = storage.latest_snapshot(db)
+        snapshot, options = latest if latest else (None, pd.DataFrame())
+        return LaunchData(
+            snapshot=snapshot,
+            options=options,
+            yields=storage.latest_yields(db),
+            history={t: storage.load_daily(db, t) for t in config["history"]["tickers"]},
+            bill_rate=storage.load_rate(db, BILL_SERIES),
+            problems=problems or [],
+        )

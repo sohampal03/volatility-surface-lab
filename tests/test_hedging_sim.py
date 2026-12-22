@@ -85,3 +85,13 @@ def test_weekly_and_band_hedging_trade_less_and_risk_more():
         assert other.costs.sum() < daily.costs.sum()
         assert other.pnl.sum(axis=1).std() > daily.pnl.sum(axis=1).std()
     assert np.abs(attribute(weekly)["delta"]).max() > 0
+
+
+def test_gap_to_the_formula_vanishes_as_steps_get_shorter():
+    """The formula is for continuous time, so four times more steps should quarter the gap."""
+    gaps = []
+    for steps in (21, 84, 336):
+        book = run(0.20, 0.05, steps=steps)
+        gaps.append(book.pnl.sum(axis=1).mean() - gamma_theta_edge(book, 0.05).sum(axis=1).mean())
+    assert gaps[1] / gaps[0] == pytest.approx(0.25, abs=0.08)
+    assert gaps[2] / gaps[1] == pytest.approx(0.25, abs=0.08)

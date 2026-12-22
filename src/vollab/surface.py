@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 
 from vollab.arbitrage import calendar_gaps, quote_violations
-from vollab.metrics import desk_measures
+from vollab.metrics import constant_maturity_vol, desk_measures, whole_smile_vol
 from vollab.svi import WIDE_GRID, Fit, fit_svi
 
 
@@ -92,6 +92,26 @@ def measures_report(slices: list[Slice]) -> pd.DataFrame:
             for s in slices
         ]
     )
+
+
+def whole_smile_vols(slices: list[Slice], points: pd.DataFrame) -> list[float]:
+    """Return the VIX-style vol of each smile, using all its cleaned quotes."""
+    vols = []
+    for s in slices:
+        mine = points[(points["expiry"] == s.expiry) & (points["root"] == s.root)]
+        mine = mine.sort_values("strike")
+        vols.append(whole_smile_vol(mine["strike"], mine["mid"], mine["DF"].iloc[0], s.T))
+    return vols
+
+
+def at_the_money_to_vix(measures: pd.DataFrame, vix: pd.DataFrame, quote_ts: pd.Timestamp) -> float:
+    """Return 30-day at-the-money vol / VIX, or NaN if VIX is from a different day."""
+    if vix.empty or measures.empty:
+        return float("nan")
+    if vix["date"].iloc[-1].date() != quote_ts.tz_convert("America/New_York").date():
+        return float("nan")
+    vol = constant_maturity_vol(30, measures["T"], measures["atm_vol"])
+    return vol * 100 / vix["close"].iloc[-1]
 
 
 def calendar_report(slices: list[Slice]) -> pd.DataFrame:

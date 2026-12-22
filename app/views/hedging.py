@@ -10,8 +10,7 @@ from vollab.attribution import gamma_theta_edge
 from vollab.backtest import break_even_multiplier, performance, run_backtest
 from vollab.config import load_config
 from vollab.hedging import hedge_short_straddle, simulate_prices
-from vollab.metrics import constant_maturity_vol
-from vollab.surface import measures_report, one_per_date
+from vollab.surface import at_the_money_to_vix, measures_report, one_per_date
 
 PATHS, STEPS_PER_DAY, DAYS = 5_000, 4, 21
 RULES = {"Four times a day": 1, "Once a day": STEPS_PER_DAY, "Once a week": 5 * STEPS_PER_DAY}
@@ -106,15 +105,10 @@ def simulation_tab() -> None:
 def todays_ratio() -> float:
     """Return today's 30-day at-the-money vol divided by VIX, or NaN if the days differ."""
     data = load_once()
-    vix = data.history["^VIX"]
-    if data.snapshot is None or vix.empty:
+    if data.snapshot is None:
         return float("nan")
-    quote_day = data.snapshot["quote_ts"].tz_convert("America/New_York").date()
-    slices = one_per_date(surface_once(False)[0])
-    if vix["date"].iloc[-1].date() != quote_day or not slices:
-        return float("nan")
-    report = measures_report(slices)
-    return constant_maturity_vol(30, report["T"], report["atm_vol"]) * 100 / vix["close"].iloc[-1]
+    measures = measures_report(one_per_date(surface_once(False)[0]))
+    return at_the_money_to_vix(measures, data.history["^VIX"], data.snapshot["quote_ts"])
 
 
 def history_tab() -> None:

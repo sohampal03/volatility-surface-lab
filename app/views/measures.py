@@ -9,15 +9,14 @@ from common import (
     ORANGE,
     add_line,
     analysis_once,
-    expiry_labels,
     load_once,
     new_chart,
     stop_without_data,
     surface_once,
 )
 
-from vollab.metrics import constant_maturity_vol, whole_smile_vol
-from vollab.surface import measures_report, one_per_date
+from vollab.metrics import constant_maturity_vol
+from vollab.surface import measures_report, one_per_date, whole_smile_vols
 
 
 def points_text(value: float) -> str:
@@ -113,12 +112,7 @@ st.caption(
 )
 
 st.header("Our 30-day vol against VIX")
-all_points = analysis_once().points
-point_labels = expiry_labels(all_points)
-whole = []
-for item in slices:
-    quotes = all_points[point_labels == item.label].sort_values("strike")
-    whole.append(whole_smile_vol(quotes["strike"], quotes["mid"], quotes["DF"].iloc[0], item.T))
+whole = whole_smile_vols(slices, analysis_once().points)
 whole_30 = constant_maturity_vol(30, report["T"], whole)
 
 vix = load_once().history.get("^VIX", pd.DataFrame())

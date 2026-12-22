@@ -23,6 +23,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest", "pytest-cov", "ruff", "QuantLib"]
+report = ["matplotlib", "nbformat", "nbclient", "ipykernel"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
