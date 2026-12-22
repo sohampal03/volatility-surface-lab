@@ -184,7 +184,7 @@ def test_history_updates_instead_of_duplicating(tmp_path):
     with storage.connect(tmp_path / "t.duckdb") as db:
         storage.save_history(db, "rates_daily", rates)
         storage.save_history(db, "rates_daily", rates.assign(value=4.2))
-        assert db.execute("SELECT value FROM rates_daily").fetchall() == [(4.2,)]
+        assert storage.latest_yields(db) == {"DTB3": 4.2}
         with pytest.raises(ValueError):
             storage.save_history(db, "snapshots", rates)
 

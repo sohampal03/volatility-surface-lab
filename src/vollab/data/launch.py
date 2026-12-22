@@ -19,6 +19,7 @@ class LaunchData:
 
     snapshot: dict[str, Any] | None
     options: pd.DataFrame
+    yields: dict[str, float]
     problems: list[str]
 
 
@@ -59,6 +60,7 @@ def refresh(config: dict[str, Any]) -> LaunchData:
                 table = "rates_daily" if name == "Treasury rates" else "underlying_daily"
                 storage.save_history(db, table, result)
         latest = storage.latest_snapshot(db)
+        yields = storage.latest_yields(db)
 
     snapshot, options = latest if latest else (None, pd.DataFrame())
-    return LaunchData(snapshot, options, problems)
+    return LaunchData(snapshot, options, yields, problems)

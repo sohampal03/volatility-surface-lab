@@ -3,7 +3,16 @@
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from common import BLUE, ORANGE, add_line, load_once, mark, new_chart
+from common import (
+    BLUE,
+    ORANGE,
+    add_line,
+    expiry_labels,
+    load_once,
+    mark,
+    new_chart,
+    stop_without_data,
+)
 
 STRIKE_WINDOW = 0.10  # show strikes within 10% of the index level
 
@@ -30,9 +39,7 @@ st.write(
 data = load_once()
 for problem in data.problems:
     st.warning(problem)
-if data.snapshot is None:
-    st.error("No option data could be downloaded and none is saved yet. Restart to try again.")
-    st.stop()
+stop_without_data()
 
 snapshot, options = data.snapshot, data.options
 quote_time = snapshot["quote_ts"].tz_convert("Europe/Paris")
@@ -53,9 +60,9 @@ if not market_open:
         "US trading day."
     )
 
-options["label"] = options["expiry"].dt.strftime("%d %b %Y") + " (" + options["root"] + ")"
-label = st.selectbox("Expiry", options["label"].unique())
-expiry_chain = options[options["label"] == label]
+labels = expiry_labels(options)
+label = st.selectbox("Expiry", labels.unique())
+expiry_chain = options[labels == label]
 usable = expiry_chain[(expiry_chain["bid"] > 0) & (expiry_chain["ask"] > expiry_chain["bid"])]
 usable = usable.assign(mid=(usable["bid"] + usable["ask"]) / 2)
 near = usable[(usable["strike"] / snapshot["spot"] - 1).abs() <= STRIKE_WINDOW]
@@ -83,8 +90,8 @@ st.markdown(
 |---|---|---|
 | 1. Data | What are options trading at? | Built |
 | 2. Pricing | What is an option worth for a given volatility? | Built |
-| 3. Implied volatility | What volatility does each price imply? | Next |
-| 4. Smile and arbitrage | Is there one consistent curve through the points? | Planned |
+| 3. Implied volatility | What volatility does each price imply? | Built |
+| 4. Smile and arbitrage | Is there one consistent curve through the points? | Next |
 | 5. Desk measures | How would a trader summarise the surface? | Planned |
 | 6. Risk premium | Is implied volatility usually higher than what happens? | Planned |
 | 7. Hedging lab | What do you earn by selling options and hedging? | Planned |

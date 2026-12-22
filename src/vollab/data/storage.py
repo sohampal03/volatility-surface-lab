@@ -104,3 +104,9 @@ def load_daily(db: duckdb.DuckDBPyConnection, underlying: str) -> pd.DataFrame:
     return db.execute(
         "SELECT * FROM underlying_daily WHERE underlying = ? ORDER BY date", [underlying]
     ).df()
+
+
+def latest_yields(db: duckdb.DuckDBPyConnection) -> dict[str, float]:
+    """Return the most recent value of each Treasury series, in percent."""
+    rows = db.execute("SELECT series, arg_max(value, date) FROM rates_daily GROUP BY series")
+    return dict(rows.fetchall())

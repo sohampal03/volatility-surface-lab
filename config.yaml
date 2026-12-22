@@ -17,3 +17,15 @@ history:
   start: "1990-01-01"
   tickers: ["^GSPC", "^VIX"]
   fred_series: [DTB3, DGS1MO, DGS3MO, DGS6MO, DGS1, DGS2]
+
+cleaning:
+  min_price: 0.05             # index points
+  max_last_trade_days: 30     # drop contracts nobody has traded for this long
+  max_relative_spread: 0.30   # (ask - bid) / mid, for the smile only
+  log_moneyness: [-0.6, 0.4]  # range of k = ln(K/F) kept in the smile
+
+forward:
+  window: 0.05                # use strikes within 5% of the money
+  min_pairs: 5                # call-put pairs needed for a fit
+  max_rate_gap: 0.005         # 50 bp against Treasuries
+  max_standard_errors: 2      # the gap must also be larger than the fit's own noise

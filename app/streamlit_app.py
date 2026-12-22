@@ -11,5 +11,6 @@ st.navigation(
     [
         st.Page("views/data.py", title="1. Option data", default=True),
         st.Page("views/pricing.py", title="2. Pricing and Greeks"),
+        st.Page("views/smile.py", title="3. Volatility smile"),
     ]
 ).run()

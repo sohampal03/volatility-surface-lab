@@ -1,10 +1,12 @@
 """Pieces shared by every page of the website."""
 
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
 from vollab.config import load_config
 from vollab.data import launch
+from vollab.smile import Analysis, analyse
 
 BLUE, ORANGE = "#257de0", "#f47230"
 INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
@@ -14,6 +16,25 @@ INK, MUTED, GRID = "#191919", "#666666", "#e7e7e7"
 def load_once() -> launch.LaunchData:
     """Fetch data once per launch. Clicking around the site reuses this copy."""
     return launch.refresh(load_config())
+
+
+@st.cache_resource(show_spinner="Computing implied volatilities...")
+def analysis_once() -> Analysis:
+    """Turn the launch data into forwards and implied vols, once per launch."""
+    data = load_once()
+    return analyse(data.options, data.snapshot["quote_ts"], data.yields, load_config())
+
+
+def stop_without_data() -> None:
+    """Show a message instead of the page when there is no option data at all."""
+    if load_once().snapshot is None:
+        st.error("No option data could be downloaded and none is saved yet. Restart to try again.")
+        st.stop()
+
+
+def expiry_labels(table: pd.DataFrame) -> pd.Series:
+    """Name each smile, for example "19 Mar 2027 (SPX)"."""
+    return table["expiry"].dt.strftime("%d %b %Y") + " (" + table["root"] + ")"
 
 
 def new_chart(x_title: str, y_title: str, height: int = 420) -> go.Figure:
