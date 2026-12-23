@@ -14,6 +14,9 @@ from common import (
     stop_without_data,
 )
 
+from vollab.config import load_config
+from vollab.data.yahoo import is_stale
+
 STRIKE_WINDOW = 0.10  # show strikes within 10% of the index level
 
 
@@ -44,6 +47,8 @@ stop_without_data()
 snapshot, options = data.snapshot, data.options
 quote_time = snapshot["quote_ts"].tz_convert("Europe/Paris")
 market_open = snapshot["market_state"] == "REGULAR"
+max_age = load_config()["download"]["max_quote_age_minutes"]
+stale = is_stale(snapshot["ts_utc"], snapshot["quote_ts"], snapshot["market_state"], max_age)
 
 st.header("Step 1: the raw option prices")
 index_col, time_col = st.columns(2)
@@ -53,10 +58,15 @@ time_col.metric("Index price time (Paris)", quote_time.strftime("%d %b, %H:%M"))
 count_col.metric("Option quotes", f"{len(options):,}")
 status_col.metric("Download", snapshot["status"].capitalize())
 
-if not market_open:
+if stale:
+    st.warning(
+        "The market is open, but Yahoo still shows old prices. This happens in the first half "
+        "hour of trading. Restart the site after 16:00 Paris time for reliable results."
+    )
+elif not market_open:
     st.info(
         "US markets were closed at this download, so bid-ask spreads can be wide. "
-        "For cleaner prices, launch the site between about 15:45 and 22:00 Paris time on a "
+        "For cleaner prices, launch the site between about 16:00 and 22:00 Paris time on a "
         "US trading day."
     )
 

@@ -115,18 +115,11 @@ st.header("Our 30-day vol against VIX")
 whole = whole_smile_vols(slices, analysis_once().points)
 whole_30 = constant_maturity_vol(30, report["T"], whole)
 
-vix = load_once().history.get("^VIX", pd.DataFrame())
+vix = load_once().snapshot["vix"]
 atm_col, whole_col, vix_col = st.columns(3)
 atm_col.metric("At the money, 30 days", "Not quoted" if np.isnan(fixed[30]) else f"{fixed[30]:.1%}")
 whole_col.metric("Whole smile, 30 days", "Not quoted" if np.isnan(whole_30) else f"{whole_30:.1%}")
-if vix.empty:
-    vix_col.metric("VIX", "Not available")
-else:
-    vix_day = vix["date"].iloc[-1]
-    vix_col.metric(f"VIX close, {vix_day:%d %b}", f"{vix['close'].iloc[-1]:.1f}")
-    quote_day = load_once().snapshot["quote_ts"].tz_convert("America/New_York").date()
-    if vix_day.date() != quote_day:
-        st.info(f"The option prices are from {quote_day:%d %b}, so the days do not match.")
+vix_col.metric("VIX, same day", "Not available" if np.isnan(vix) else f"{vix:.1f}")
 st.markdown(
     "Our 30-day vol uses only the at-the-money point. VIX adds up **every** out-of-the-money "
     "option, and gives low strikes the most weight. Those are the expensive crash puts, so VIX "

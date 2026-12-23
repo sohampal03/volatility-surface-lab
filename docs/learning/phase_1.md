@@ -42,4 +42,8 @@ where the two lines cross.
 | `src/vollab/data/launch.py` | Runs all of the above once, when the site launches |
 | `app/streamlit_app.py` | The website |
 
+**Timing matters.** Yahoo's option quotes arrive about 15 minutes late. In the first minutes after the
+US open it still shows the previous day, even though the market is open. The site compares the quote
+time with the clock, warns if the quotes are old, and `scripts/build_docs.py` refuses to use them.
+
 Raw snapshots are only ever added, never changed, so any result can be recomputed from them.

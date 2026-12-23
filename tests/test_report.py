@@ -49,7 +49,9 @@ def config(tmp_path):
     dates = pd.bdate_range(end="2027-01-04", periods=300).date
     closes = 100 * np.exp(np.cumsum(np.random.default_rng(3).normal(0, 0.008, 300)))
     with storage.connect(config["database"]) as db:
-        snapshot = yahoo.Snapshot(QUOTE_TS, "^SPX", 100, QUOTE_TS, "REGULAR", make_options())
+        snapshot = yahoo.Snapshot(
+            QUOTE_TS, "^SPX", 100, QUOTE_TS, "REGULAR", make_options(), vix=17.0
+        )
         storage.save_snapshot(db, snapshot)
         for ticker, values in (("^GSPC", closes), ("^VIX", np.full(300, 17.0))):
             rows = pd.DataFrame({"underlying": ticker, "date": dates, "close": values})

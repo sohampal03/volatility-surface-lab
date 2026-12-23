@@ -109,7 +109,7 @@ def build_report(config: dict[str, Any]) -> Report:
         whole_smile_30=constant_maturity_vol(
             30, measures["T"], whole_smile_vols(slices, analysis.points)
         ),
-        atm_to_vix=at_the_money_to_vix(measures, vix, data.snapshot["quote_ts"]),
+        atm_to_vix=at_the_money_to_vix(measures, data.snapshot["vix"]),
         months=months,
         premium=summarise(months["premium"]),
         proof=gamma_theta_proof(),

@@ -26,19 +26,19 @@ Every step is a page of a website that shows the idea, the formula and the resul
 Every number here is calculated by `scripts/build_docs.py`. None is typed by hand.
 
 <!-- computed:results -->
-Option data from 21 December 2026, downloaded while the US market was closed.
+Option data from 23 December 2026, downloaded while the US market was open.
 History from January 1990 to December 2026.
 
 | Result | Value |
 |---|---|
-| Quotes used | 2,266 of 4,809 |
-| Smiles fitted | 13, typical miss 0.15 to 0.25 vol points |
+| Quotes used | 2,427 of 5,106 |
+| Smiles fitted | 13, typical miss 0.16 to 0.27 vol points |
 | Smiles with butterfly arbitrage inside the quotes | 0 |
 | Neighbouring expiries failing the calendar check | 3 of 12 |
-| 30-day at-the-money vol | 13.4% |
-| 25-delta risk reversal, 31 days | -4.7 vol points |
-| 30-day vol of the whole smile (VIX method) | 16.8% |
-| VIX close on 21 Dec 2026 | 17.0 |
+| 30-day at-the-money vol | 13.2% |
+| 25-delta risk reversal, 30 days | -4.7 vol points |
+| 30-day vol of the whole smile (VIX method) | 16.6% |
+| VIX at the same time | 16.7 |
 | Average premium, VIX minus realised vol | +4.0 vol points over 443 months |
 | Months when volatility sellers won | 84% |
 | Worst month | -53.2 vol points |
@@ -89,7 +89,7 @@ python3 -m venv .venv
 ```
 
 The site downloads data once, when it opens. There is no scheduler. If a download fails, it says so
-and shows the last saved data. For the best quotes, open it between about 15:45 and 22:00 Paris time
+and shows the last saved data. For the best quotes, open it between about 16:00 and 22:00 Paris time
 on a US trading day.
 
 To refresh the numbers and charts on this page after a launch:
@@ -112,7 +112,7 @@ To run it again:
 ```
 
 <!-- computed:tests -->
-108 tests cover the maths, the data handling and the reports.
+112 tests cover the maths, the data handling and the reports.
 <!-- end -->
 
 They include Hull's published examples, put-call parity, Greeks against finite differences, prices

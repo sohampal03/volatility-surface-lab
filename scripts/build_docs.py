@@ -20,6 +20,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from vollab.config import PROJECT_ROOT, load_config
+from vollab.data.yahoo import is_stale
 from vollab.plots import FIGURES
 from vollab.report import Report, build_report
 from vollab.surface import calendar_report
@@ -43,7 +44,6 @@ def results_table(r: Report) -> str:
     low = proof[np.isclose(proof["realised"], 0.15)].iloc[0]
     month = r.measures.loc[(r.measures["days"] - 30).abs().idxmin()]
     at_80 = r.by_multiplier[np.isclose(r.by_multiplier["multiplier"], 0.80)].iloc[0]
-    vix = r.data.history["^VIX"]
     errors = [s.fit.rmse * 100 for s in r.all_slices]
     market = "open" if snapshot["market_state"] == "REGULAR" else "closed"
     rows = [
@@ -66,7 +66,10 @@ def results_table(r: Report) -> str:
             f"{month['rr25'] * 100:+.1f} vol points",
         ),
         ("30-day vol of the whole smile (VIX method)", f"{r.whole_smile_30:.1%}"),
-        (f"VIX close on {vix['date'].iloc[-1]:%d %b %Y}", f"{vix['close'].iloc[-1]:.1f}"),
+        (
+            "VIX at the same time",
+            "not available" if np.isnan(snapshot["vix"]) else f"{snapshot['vix']:.1f}",
+        ),
         (
             "Average premium, VIX minus realised vol",
             f"{r.premium['mean'] * 100:+.1f} vol points over {r.premium['count']} months",
@@ -104,7 +107,11 @@ def fill(text: str, blocks: dict[str, str]) -> str:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    report = build_report(load_config())
+    config = load_config()
+    report = build_report(config)
+    snapshot, max_age = report.data.snapshot, config["download"]["max_quote_age_minutes"]
+    if is_stale(snapshot["ts_utc"], snapshot["quote_ts"], snapshot["market_state"], max_age):
+        raise SystemExit("The last quotes were out of date. Restart the website, then try again.")
     folder = PROJECT_ROOT / "docs" / "figures"
     folder.mkdir(parents=True, exist_ok=True)
     for name, draw in FIGURES.items():

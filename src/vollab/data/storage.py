@@ -12,8 +12,10 @@ from vollab.data.yahoo import Snapshot
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS snapshots (
     snapshot_id VARCHAR PRIMARY KEY, ts_utc TIMESTAMPTZ, underlying VARCHAR, spot DOUBLE,
-    quote_ts TIMESTAMPTZ, market_state VARCHAR, n_expiries INTEGER, status VARCHAR, notes VARCHAR
+    quote_ts TIMESTAMPTZ, market_state VARCHAR, n_expiries INTEGER, status VARCHAR, notes VARCHAR,
+    vix DOUBLE
 );
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS vix DOUBLE;
 CREATE TABLE IF NOT EXISTS raw_options (
     snapshot_id VARCHAR, contract_symbol VARCHAR, root VARCHAR, expiry DATE, opt_type VARCHAR,
     strike DOUBLE, bid DOUBLE, ask DOUBLE, last DOUBLE, volume DOUBLE, open_interest DOUBLE,
@@ -51,7 +53,7 @@ def save_snapshot(db: duckdb.DuckDBPyConnection, snapshot: Snapshot) -> str:
     db.begin()
     try:
         db.execute(
-            "INSERT INTO snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO snapshots VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 snapshot_id,
                 snapshot.ts_utc,
@@ -62,6 +64,7 @@ def save_snapshot(db: duckdb.DuckDBPyConnection, snapshot: Snapshot) -> str:
                 rows["expiry"].nunique(),
                 snapshot.status,
                 notes,
+                snapshot.vix,
             ],
         )
         db.execute("INSERT INTO raw_options BY NAME SELECT * FROM new_rows")

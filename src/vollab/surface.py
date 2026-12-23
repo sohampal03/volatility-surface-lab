@@ -104,14 +104,11 @@ def whole_smile_vols(slices: list[Slice], points: pd.DataFrame) -> list[float]:
     return vols
 
 
-def at_the_money_to_vix(measures: pd.DataFrame, vix: pd.DataFrame, quote_ts: pd.Timestamp) -> float:
-    """Return 30-day at-the-money vol / VIX, or NaN if VIX is from a different day."""
-    if vix.empty or measures.empty:
+def at_the_money_to_vix(measures: pd.DataFrame, vix: float) -> float:
+    """Return 30-day at-the-money vol divided by VIX (in points), or NaN if either is missing."""
+    if measures.empty:
         return float("nan")
-    if vix["date"].iloc[-1].date() != quote_ts.tz_convert("America/New_York").date():
-        return float("nan")
-    vol = constant_maturity_vol(30, measures["T"], measures["atm_vol"])
-    return vol * 100 / vix["close"].iloc[-1]
+    return constant_maturity_vol(30, measures["T"], measures["atm_vol"]) * 100 / vix
 
 
 def calendar_report(slices: list[Slice]) -> pd.DataFrame:

@@ -103,12 +103,12 @@ def simulation_tab() -> None:
 
 
 def todays_ratio() -> float:
-    """Return today's 30-day at-the-money vol divided by VIX, or NaN if the days differ."""
+    """Return today's 30-day at-the-money vol divided by VIX, or NaN if VIX is missing."""
     data = load_once()
     if data.snapshot is None:
         return float("nan")
     measures = measures_report(one_per_date(surface_once(False)[0]))
-    return at_the_money_to_vix(measures, data.history["^VIX"], data.snapshot["quote_ts"])
+    return at_the_money_to_vix(measures, data.snapshot["vix"])
 
 
 def history_tab() -> None:

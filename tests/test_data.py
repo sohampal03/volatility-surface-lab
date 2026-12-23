@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -13,6 +14,7 @@ from vollab.data import fred, launch, storage, yahoo
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FAST = {"attempts": 2, "backoff_seconds": 0, "pause_seconds": 0, "timeout_seconds": 1}
+QUOTE_SECONDS = 1799074800
 OPTIONS = {"ticker": "^SPX", "target_days": [7, 30], "min_days": 5}
 
 
@@ -25,7 +27,7 @@ def raw_chain():
         puts=chain[~is_call],
         underlying={
             "regularMarketPrice": 101.5,
-            "regularMarketTime": 1799074800,
+            "regularMarketTime": QUOTE_SECONDS,
             "marketState": "CLOSED",
         },
     )
@@ -48,10 +50,15 @@ class FakeTicker:
 
     chain = None
     broken: tuple[str, ...] = ()
+    vix = 17.5
 
     def __init__(self, symbol):
         today = pd.Timestamp.now(tz="America/New_York").normalize()
         self.options = [str((today + pd.Timedelta(days=d)).date()) for d in (1, 7, 30)]
+
+    def history(self, **options):
+        today = pd.Timestamp.fromtimestamp(QUOTE_SECONDS, tz="America/New_York").normalize()
+        return pd.DataFrame({"Close": [15.0, self.vix]}, [today - pd.Timedelta(days=1), today])
 
     def option_chain(self, expiry):
         if expiry in self.broken:
@@ -122,7 +129,31 @@ def test_fetch_snapshot_complete(fake_yahoo):
     result = yahoo.fetch_snapshot(OPTIONS, FAST)
     assert result.status == "complete"
     assert result.spot == 101.5
-    assert result.quote_ts == datetime.fromtimestamp(1799074800, UTC)
+    assert result.quote_ts == datetime.fromtimestamp(QUOTE_SECONDS, UTC)
+    assert result.vix == 17.5
+
+
+def test_vix_from_another_day_is_not_used(fake_yahoo):
+    other_day = datetime.fromtimestamp(QUOTE_SECONDS, UTC) + pd.Timedelta(days=3)
+    assert np.isnan(yahoo.fetch_vix(other_day, FAST))
+
+
+def test_missing_vix_does_not_lose_the_snapshot(fake_yahoo, monkeypatch):
+    def fail(self, **options):
+        raise ConnectionError("no answer")
+
+    monkeypatch.setattr(fake_yahoo, "history", fail)
+    result = yahoo.fetch_snapshot(OPTIONS, FAST)
+    assert result.status == "complete"
+    assert np.isnan(result.vix)
+
+
+def test_old_quotes_in_an_open_market_are_stale():
+    now = datetime(2027, 1, 5, 14, 44, tzinfo=UTC)
+    yesterday, recent = datetime(2027, 1, 4, 21, 20, tzinfo=UTC), now - pd.Timedelta(minutes=15)
+    assert yahoo.is_stale(now, yesterday, "REGULAR", 30)
+    assert not yahoo.is_stale(now, recent, "REGULAR", 30)
+    assert not yahoo.is_stale(now, yesterday, "CLOSED", 30)
 
 
 def test_fetch_snapshot_flags_a_failed_expiry(fake_yahoo, monkeypatch):
@@ -168,6 +199,18 @@ def test_snapshot_round_trip_and_raw_data_is_never_overwritten(tmp_path, snapsho
         assert info["spot"] == 101.5
         assert info["quote_ts"].timestamp() == snapshot.quote_ts.timestamp()
         assert len(options) == 3
+
+
+def test_a_database_from_before_vix_was_stored_still_works(tmp_path, snapshot):
+    path = tmp_path / "t.duckdb"
+    with storage.connect(path) as db:
+        storage.save_snapshot(db, snapshot)
+        db.execute("ALTER TABLE snapshots DROP COLUMN vix")
+    snapshot.ts_utc, snapshot.vix = datetime(2027, 1, 5, 16, tzinfo=UTC), 18.0
+    with storage.connect(path) as db:
+        assert np.isnan(storage.latest_snapshot(db)[0]["vix"])
+        storage.save_snapshot(db, snapshot)
+        assert storage.latest_snapshot(db)[0]["vix"] == 18.0
 
 
 def test_newer_partial_snapshot_does_not_hide_a_complete_one(tmp_path, snapshot):

@@ -39,7 +39,7 @@ class Snapshot:
 
     ``status`` is "complete", or "partial" if any requested expiry failed.
     ``quote_ts`` is when the index price was set. After the close it is earlier
-    than ``ts_utc``, the moment of download.
+    than ``ts_utc``, the moment of download. ``vix`` is its latest level on the quote day, or NaN.
     """
 
     ts_utc: datetime
@@ -49,6 +49,7 @@ class Snapshot:
     market_state: str
     options: pd.DataFrame
     failed: list[str] = field(default_factory=list)
+    vix: float = float("nan")
 
     @property
     def status(self) -> str:
@@ -148,15 +149,43 @@ def fetch_snapshot(options_config: dict[str, Any], download: dict[str, Any]) -> 
     if not tables or not quote:
         raise RuntimeError("Yahoo returned no option data")
 
+    quote_ts = datetime.fromtimestamp(quote["regularMarketTime"], UTC)
     return Snapshot(
         ts_utc=now,
         underlying=options_config["ticker"],
         spot=float(quote["regularMarketPrice"]),
-        quote_ts=datetime.fromtimestamp(quote["regularMarketTime"], UTC),
+        quote_ts=quote_ts,
         market_state=quote.get("marketState", "UNKNOWN"),
         options=pd.concat(tables, ignore_index=True),
         failed=failed,
+        vix=fetch_vix(quote_ts, download),
     )
+
+
+def fetch_vix(quote_ts: datetime, download: dict[str, Any]) -> float:
+    """Return the latest VIX level on the day of the option quotes, or NaN if there is none.
+
+    During the day this is the live level, so it can be compared with live option prices.
+    """
+
+    def action() -> pd.DataFrame:
+        return yf.Ticker("^VIX").history(period="5d", timeout=download["timeout_seconds"])
+
+    try:
+        recent = retry(action, download["attempts"], download["backoff_seconds"])
+    except Exception as error:
+        log.error("VIX could not be downloaded: %s", error)
+        return float("nan")
+    same_day = recent[recent.index.date == quote_ts.astimezone(NEW_YORK).date()]
+    return float("nan") if same_day.empty else float(same_day["Close"].iloc[-1])
+
+
+def is_stale(ts_utc: datetime, quote_ts: datetime, market_state: str, max_minutes: float) -> bool:
+    """Return True if the market was open but the quotes were older than ``max_minutes``.
+
+    This happens just after the open, when Yahoo still shows the previous day.
+    """
+    return market_state == "REGULAR" and ts_utc - quote_ts > timedelta(minutes=max_minutes)
 
 
 def fetch_daily(ticker: str, start: str, download: dict[str, Any]) -> pd.DataFrame:
