@@ -1,27 +1,52 @@
-"""Page 7: sell a straddle, hedge it, and explain every point of profit and loss."""
+"""HEDGE: sell volatility, hedge it, and explain every point of profit and loss."""
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
-from common import AQUA, BLUE, INK, MUTED, ORANGE, add_line, load_once, new_chart, surface_once
+from common import (
+    explain,
+    load_once,
+    position_figures,
+    position_market,
+    position_value,
+    surface_once,
+)
+from theme import (
+    GAIN,
+    LOSS,
+    MUTED,
+    TEXT,
+    add_line,
+    figures,
+    lead,
+    money,
+    new_chart,
+    notice,
+    panel,
+    partner,
+    show,
+    table,
+    tone,
+)
 
 from vollab.attribution import gamma_theta_edge
 from vollab.backtest import break_even_multiplier, performance, run_backtest
 from vollab.config import load_config
 from vollab.hedging import hedge_short_straddle, simulate_prices
+from vollab.position import next_day_pnl
 from vollab.surface import at_the_money_to_vix, measures_report, one_per_date
 
 PATHS, STEPS_PER_DAY, DAYS = 5_000, 4, 21
 RULES = {"Four times a day": 1, "Once a day": STEPS_PER_DAY, "Once a week": 5 * STEPS_PER_DAY}
 PART_NAMES = {
-    "theta": "Theta (time passing)",
-    "gamma": "Gamma (index moves)",
-    "vega": "Vega (implied vol moves)",
-    "delta": "Delta left unhedged",
-    "carry": "Interest and dividends",
-    "costs": "Trading costs",
-    "residual": "Not explained",
+    "theta": "Theta",
+    "gamma": "Gamma",
+    "vega": "Vega",
+    "delta": "Delta left",
+    "carry": "Interest",
+    "costs": "Costs",
+    "residual": "Unexplained",
 }
 
 
@@ -30,7 +55,7 @@ def percent(value: float) -> str:
     return f"{value * 100:+.2f}%"
 
 
-@st.cache_data(show_spinner="Simulating...")
+@st.cache_data(show_spinner="Simulating")
 def simulate(implied: float, realised: float) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """Return total P&L and the formula's prediction per path, for each hedging rule."""
     dt = 1 / 252 / STEPS_PER_DAY
@@ -45,70 +70,53 @@ def simulate(implied: float, realised: float) -> dict[str, tuple[np.ndarray, np.
 
 def simulation_tab() -> None:
     """Prove the method where the true volatility is known."""
-    st.write(
-        "Here we invent the market, so we know the true volatility. We sell a one-month straddle "
-        "(a call and a put at the same strike) with the index at 100, and hedge away the delta."
-    )
     left, right = st.columns(2)
-    implied = left.slider("Vol we sell at (implied, %)", 5, 60, 20) / 100
-    realised = right.slider("Vol that then happens (realised, %)", 5, 60, 15) / 100
+    implied = left.slider("Vol we sell at (implied, %)", 5, 60, 20, key="sim_implied") / 100
+    realised = right.slider("Vol that then happens (%)", 5, 60, 15, key="sim_realised") / 100
     results = simulate(implied, realised)
     pnl, edge = results["Once a day"]
-
-    average_col, formula_col, range_col = st.columns(3)
-    average_col.metric("Average profit", f"{pnl.mean():+.2f}")
-    formula_col.metric("Formula predicts", f"{edge.mean():+.2f}")
-    range_col.metric("Typical spread (±)", f"{pnl.std():.2f}")
-    st.latex(
-        r"\text{P\&L} \approx \sum \tfrac{1}{2}\,\Gamma S^2\,"
-        r"(\sigma_{\text{implied}}^2 - \sigma_{\text{realised}}^2)\,dt"
-    )
-    st.markdown(
-        "**This formula is the heart of the project.** Once delta is hedged, the direction of the "
-        "index no longer matters. You earn the difference between the variance you sold and the "
-        "variance that happened, scaled by gamma. Set both sliders to the same number: the "
-        "average profit goes to about zero."
-    )
-
-    counts, edges = np.histogram(pnl, 50)
-    chart = new_chart("Profit per straddle (index = 100)", "Number of simulated months", 340)
-    chart.add_bar(
-        x=(edges[:-1] + edges[1:]) / 2,
-        y=counts,
-        marker={"color": BLUE},
-        hovertemplate="About %{x:.2f}: %{y} months<extra></extra>",
-    )
-    chart.add_vline(x=0, line={"color": MUTED, "width": 1})
-    chart.update_layout(bargap=0.08, hovermode="closest")
-    st.plotly_chart(chart, width="stretch")
-
-    st.subheader("Why hedge more often?")
-    st.dataframe(
-        pd.DataFrame(
+    with panel("One-month straddle, sold and hedged daily", f"{PATHS:,} simulated months"):
+        figures(
             [
-                {
-                    "Hedge": name,
-                    "Average profit": f"{total.mean():+.2f}",
-                    "Typical spread (±)": f"{total.std():.2f}",
-                }
-                for name, (total, _) in results.items()
+                ("Average profit", f"{pnl.mean():+.2f}", "index = 100", "key"),
+                ("Formula predicts", f"{edge.mean():+.2f}"),
+                ("Typical spread", f"± {pnl.std():.2f}"),
             ]
-        ),
-        hide_index=True,
-    )
-    st.write(
-        "Hedging more often barely changes the average, but it shrinks the luck. In real markets "
-        "each hedge costs money, so traders look for a balance."
-    )
+        )
+        counts, edges = np.histogram(pnl, 50)
+        centres = (edges[:-1] + edges[1:]) / 2
+        chart = new_chart("Profit per straddle (index = 100)", "Simulated months", 280)
+        chart.add_bar(
+            x=centres,
+            y=counts,
+            marker={"color": [LOSS if c < 0 else GAIN for c in centres], "line": {"width": 0}},
+            hovertemplate="About %{x:.2f}: %{y} months<extra></extra>",
+        )
+        chart.add_vline(x=0, line={"color": MUTED, "width": 1})
+        chart.update_layout(bargap=0.08, hovermode="closest", margin={"t": 8})
+        show(chart, "sim_chart")
+    with panel("Why hedge more often?", "It shrinks the luck, not the average"):
+        table(
+            pd.DataFrame(
+                [
+                    {
+                        "Hedge": name,
+                        "Average profit": f"{total.mean():+.2f}",
+                        "Typical spread": f"{total.std():.2f}",
+                    }
+                    for name, (total, _) in results.items()
+                ]
+            )
+        )
 
 
 def todays_ratio() -> float:
-    """Return today's 30-day at-the-money vol divided by VIX, or NaN if VIX is missing."""
+    """Return 30-day at-the-money vol divided by VIX, or NaN if either is missing."""
     data = load_once()
-    if data.snapshot is None:
+    slices = one_per_date(surface_once(False)[0]) if data.snapshot is not None else []
+    if not slices:
         return float("nan")
-    measures = measures_report(one_per_date(surface_once(False)[0]))
-    return at_the_money_to_vix(measures, data.snapshot["vix"])
+    return at_the_money_to_vix(measures_report(slices), data.snapshot["vix"])
 
 
 def history_tab() -> None:
@@ -116,107 +124,102 @@ def history_tab() -> None:
     data, settings = load_once(), load_config()["backtest"]
     index, vix = (data.history.get(t, pd.DataFrame()) for t in ("^GSPC", "^VIX"))
     if index.empty or vix.empty or data.bill_rate.empty:
-        st.error("The history needed for this test is not available. Restart the site to retry.")
+        notice("The history for this test is not available. Restart the site to retry", "bad")
         return
     market = (index, vix, data.bill_rate)
-
-    st.write(
-        "Now the real index. Every 21 trading days we sell a one-month at-the-money straddle, "
-        "hedge it daily and hold it to expiry. Old option prices are not free, so we must "
-        "**assume** the vol we sold at, as a fraction of VIX."
-    )
     multiplier = st.slider(
-        "Vol we sell at, as a fraction of VIX", 0.70, 1.00, settings["vix_multiplier"], 0.05
+        "Vol we sell at, as a fraction of VIX",
+        0.70,
+        1.00,
+        settings["vix_multiplier"],
+        0.05,
+        key="hist_multiplier",
     )
     settings = settings | {"vix_multiplier": multiplier}
     result = run_backtest(*market, settings)
     trades = result.trades
     per_year = 252 / settings["days"]
     stats = performance(trades["pnl"], per_year)
-
-    columns = st.columns(4)
-    columns[0].metric("Average trade", percent(stats["mean"]))
-    columns[1].metric("Trades that won", f"{stats['hit_rate']:.0%}")
-    columns[2].metric("Sharpe ratio", f"{stats['sharpe']:.1f}")
-    columns[3].metric("Worst trade", percent(stats["worst"]))
-    st.caption(
-        f"{len(trades)} trades, {trades['start'].iloc[0]:%b %Y} to {trades['end'].iloc[-1]:%b %Y}. "
-        "Profit is a percentage of the index level when each trade starts. "
-        f"Skewness {stats['skewness']:.1f}, yearly volatility {stats['volatility']:.1%}, largest "
-        f"fall in cumulative profit {stats['max_drawdown']:.1%}."
-    )
-
     break_even, ratio = break_even_multiplier(*market, settings), todays_ratio()
-    today = (
-        "" if np.isnan(ratio) else f" At this launch, at-the-money vol was **{ratio:.2f} x VIX**."
-    )
-    st.warning(
-        f"**Do not trust the profit without the assumption.** The strategy breaks even at "
-        f"{break_even:.2f} x VIX.{today} VIX includes expensive crash puts, so the "
-        "at-the-money options we sell here were probably cheaper than VIX suggests. A Sharpe ratio "
-        "at 1.00 x VIX is too good to be true."
-    )
 
-    st.subheader("Cumulative profit")
-    growth = new_chart("", "Sum of trade results (% of index)", 360)
-    add_line(growth, trades["end"], trades["pnl"].cumsum() * 100, "Cumulative", BLUE, ".1f")
-    st.plotly_chart(growth, width="stretch")
-
-    st.subheader("Where the profit comes from")
-    averages = [trades[name].mean() * 100 for name in PART_NAMES]
-    waterfall = go.Figure(
-        go.Waterfall(
-            x=[*PART_NAMES.values(), "Total"],
-            y=[*averages, 0],
-            measure=["relative"] * len(averages) + ["total"],
-            text=[f"{v:+.2f}" for v in [*averages, sum(averages)]],
-            textposition="outside",
-            textfont={"color": INK},
-            increasing={"marker": {"color": BLUE}},
-            decreasing={"marker": {"color": ORANGE}},
-            totals={"marker": {"color": MUTED}},
-            connector={"line": {"color": MUTED, "width": 1}},
-            hovertemplate="%{x}: %{text}%<extra></extra>",
+    measured = (
+        "" if np.isnan(ratio) else f"In this snapshot, at-the-money vol was {ratio:.2f} x VIX. "
+    )
+    notice(
+        f"Do not trust the profit without the assumption. The strategy breaks even at "
+        f"{break_even:.2f} x VIX. {measured}VIX includes expensive crash puts, so the "
+        "at-the-money options sold here were probably cheaper than VIX suggests",
+        "bad",
+    )
+    with panel(
+        "One straddle every month, hedged daily",
+        f"{len(trades)} trades, {trades['start'].iloc[0]:%b %Y} to {trades['end'].iloc[-1]:%b %Y}",
+    ):
+        figures(
+            [
+                ("Average trade", percent(stats["mean"]), "of the index", tone(stats["mean"])),
+                ("Trades that won", f"{stats['hit_rate']:.0%}"),
+                ("Sharpe ratio", f"{round(stats['sharpe'], 1) + 0:.1f}"),
+                ("Worst trade", percent(stats["worst"]), "of the index", "loss"),
+                ("Skewness", f"{stats['skewness']:.1f}"),
+                ("Largest fall", f"{stats['max_drawdown']:.1%}", "of cumulative profit"),
+            ]
         )
-    )
-    waterfall.update_layout(new_chart("", "Average per trade (% of index)").layout)
-    waterfall.update_layout(hovermode="closest", showlegend=False)
-    running = np.cumsum(averages)
-    waterfall.update_yaxes(range=[min(0, running.min() - 0.3), running.max() * 1.15])
-    st.plotly_chart(waterfall, width="stretch")
-    st.markdown(
-        "**Theta against gamma.** Every day the seller collects theta. Every move in the index, up "
-        "or down, costs gamma. What is left is mostly the gap between implied and realised "
-        "variance. Vega nearly cancels on average, but it can be brutal within one trade."
-    )
+        growth = new_chart("", "Total (% of index)", 240)
+        add_line(growth, trades["end"], trades["pnl"].cumsum() * 100, "Cumulative", lead(), ".1f")
+        growth.update_layout(margin={"t": 8})
+        show(growth, "growth")
 
-    st.subheader("One trade, day by day")
     worst = trades.nsmallest(5, "pnl")
-    choices = {
-        f"{row.start:%d %b %Y}: {percent(row.pnl)}": position
-        for position, row in pd.concat([worst, trades.tail(3)]).iterrows()
-    }
-    position = choices[st.selectbox("The five worst trades, then the three latest", choices)]
-    daily = {name: values[position].cumsum() * 100 for name, values in result.parts.items()}
-    story = new_chart("Trading days since the sale", "Cumulative P&L (% of index)")
-    day_axis = np.arange(settings["days"] + 1)
-    for name, colour in [("theta", BLUE), ("gamma", ORANGE), ("vega", AQUA)]:
-        add_line(story, day_axis, np.r_[0, daily[name]], PART_NAMES[name], colour, ".2f")
-    add_line(story, day_axis, np.r_[0, sum(daily.values())], "Total", INK, ".2f")
-    st.plotly_chart(story, width="stretch")
-    st.caption(
-        f"Not explained by the Greeks in this trade: {daily['residual'][-1]:+.2f}%. This part is "
-        "large when the index jumps, because the Greeks describe small moves. A vega loss does not "
-        "come back as vega. If you hold to expiry, higher implied vol means more theta to collect "
-        "on the remaining days. If you must close early or post margin, the loss is final."
-    )
+    left, right = st.columns(2)
+    with left, panel("Where the profit comes from", "Average per trade, % of index"):
+        averages = [trades[name].mean() * 100 for name in PART_NAMES]
+        waterfall = go.Figure(
+            go.Waterfall(
+                x=[*PART_NAMES.values(), "Total"],
+                y=[*averages, 0],
+                measure=["relative"] * len(averages) + ["total"],
+                text=[f"{v:+.2f}" for v in [*averages, sum(averages)]],
+                textposition="outside",
+                textfont={"color": TEXT, "size": 11},
+                increasing={"marker": {"color": GAIN}},
+                decreasing={"marker": {"color": LOSS}},
+                totals={"marker": {"color": lead()}},
+                connector={"line": {"color": MUTED, "width": 1}},
+                hovertemplate="%{x}: %{text}%<extra></extra>",
+            )
+        )
+        waterfall.update_layout(new_chart("", "", 340).layout)
+        waterfall.update_layout(hovermode="closest", showlegend=False, margin={"t": 16})
+        running = np.cumsum(averages)
+        waterfall.update_yaxes(range=[min(0, running.min() - 0.3), running.max() * 1.15])
+        show(waterfall, "waterfall")
+    with right, panel("One trade, day by day", "Cumulative P&L, % of index"):
+        choices = {
+            f"{row.start:%d %b %Y}, {percent(row.pnl)}": place
+            for place, row in pd.concat([worst, trades.tail(3)]).iterrows()
+        }
+        place = choices[
+            st.selectbox("The five worst trades, then the three latest", choices, key="one_trade")
+        ]
+        daily = {name: values[place].cumsum() * 100 for name, values in result.parts.items()}
+        story = new_chart("Trading days since the sale", "", 276)
+        axis = np.arange(settings["days"] + 1)
+        for name, colour, dash in [
+            ("theta", lead(), "solid"),
+            ("gamma", partner(), "solid"),
+            ("vega", MUTED, "solid"),
+        ]:
+            add_line(story, axis, np.r_[0, daily[name]], PART_NAMES[name], colour, ".2f", dash=dash)
+        total = np.r_[0, sum(daily.values())]
+        add_line(story, axis, total, "Total", TEXT, ".2f", dash="dash")
+        show(story, "story")
 
-    st.subheader("Does the hedging rule matter?")
     rules = {
         "Every day": {},
         "Every week": {"every": 5},
-        "When delta drifts by 0.10": {"band": 0.10},
-        "When delta drifts by 0.20": {"band": 0.20},
+        "Delta drifts by 0.10": {"band": 0.10},
+        "Delta drifts by 0.20": {"band": 0.20},
     }
     rows = []
     for name, rule in rules.items():
@@ -225,22 +228,22 @@ def history_tab() -> None:
         rows.append(
             {
                 "Hedge": name,
-                "Average trade": percent(numbers["mean"]),
-                "Yearly volatility": f"{numbers['volatility']:.1%}",
-                "Worst trade": percent(numbers["worst"]),
-                "Average cost": percent(other["costs"].mean()),
+                "Average": percent(numbers["mean"]),
+                "Yearly vol": f"{numbers['volatility']:.1%}",
+                "Worst": percent(numbers["worst"]),
+                "Cost": percent(other["costs"].mean()),
             }
         )
-    st.dataframe(pd.DataFrame(rows), hide_index=True)
-
-    with st.expander("The five worst trades"):
-        table = worst.assign(start=worst["start"].dt.strftime("%d %b %Y"))
-        shown = table[["start", "implied", "pnl", "theta", "gamma", "vega", "residual"]].copy()
+    left, right = st.columns(2)
+    with left, panel("Does the hedging rule matter?"):
+        table(pd.DataFrame(rows))
+    with right, panel("The five worst trades", "% of index"):
+        shown = worst.assign(start=worst["start"].dt.strftime("%d\u00a0%b\u00a0%y"))
+        shown = shown[["start", "implied", "pnl", "theta", "gamma", "vega", "residual"]].copy()
         for name in shown.columns[1:]:
             shown[name] = shown[name].map("{:.1%}".format)
-        shown.columns = ["Sold on", "Implied vol", "Total", "Theta", "Gamma", "Vega", "Unexplained"]
-        st.dataframe(shown, hide_index=True)
-
+        shown.columns = ["Sold on", "Vol", "Total", "Theta", "Gamma", "Vega", "Unexpl."]
+        table(shown)
     with st.expander("Assumptions"):
         st.markdown(
             f"- Implied vol = {multiplier:.2f} x VIX, also when marking each day. VIX always looks "
@@ -256,13 +259,81 @@ def history_tab() -> None:
         )
 
 
-st.title("Step 7: sell volatility and hedge it")
-st.write(
-    "A trader who sells options and hedges the delta is betting on one thing: that the index will "
-    "move less than the price implied. First we prove the method, then we test it on history."
-)
-proof, real = st.tabs(["Prove it on simulated prices", "Test it since 1990"])
-with proof:
-    simulation_tab()
-with real:
-    history_tab()
+def position_tab() -> None:
+    """Stress the user's own option over the next days."""
+    position, value, market = st.session_state.profile.position, position_value(), position_market()
+    if position is None or value is None:
+        notice("Set a position first: type POS -1 7400 C MAR27, or open YOU")
+        return
+    with panel(str(position), "Whole position, in dollars"):
+        position_figures(value)
+    left, middle, right = st.columns(3)
+    move = left.slider("Index move (%)", -10.0, 10.0, 0.0, 0.5, key="stress_move") / 100
+    vol_change = middle.slider("Vol change (points)", -10, 20, 0, key="stress_vol") / 100
+    longest = max(int(market["T"] * 365) - 1, 1)
+    days = right.slider("Days that pass", 0, min(longest, 30), 1, key="stress_days")
+
+    here = next_day_pnl(position, np.array([move]), vol_change, days, **market)
+    moves = np.linspace(-0.10, 0.10, 161)
+    everywhere = next_day_pnl(position, moves, vol_change, days, **market)
+    hedged, unhedged = float(here["hedged"][0]), float(here["unhedged"][0])
+    with panel("What if", "The hedge is set once, now, and not changed"):
+        figures(
+            [
+                ("With a delta hedge", money(hedged), "", tone(hedged)),
+                ("Without a hedge", money(unhedged), "", tone(unhedged)),
+                (
+                    "Hedge to hold",
+                    f"{-value['delta']:+,.0f}",
+                    "dollars per index point",
+                ),
+            ]
+        )
+        chart = new_chart("Index move (%)", "P&L (dollars)", 320)
+        add_line(chart, moves * 100, everywhere["unhedged"], "No hedge", partner(), "$,.0f")
+        add_line(chart, moves * 100, everywhere["hedged"], "Delta hedged", lead(), "$,.0f")
+        chart.add_hline(y=0, line={"color": MUTED, "width": 1})
+        chart.add_vline(x=move * 100, line={"color": TEXT, "width": 1, "dash": "dot"})
+        chart.update_xaxes(ticksuffix="%")
+        show(chart, "stress")
+        st.caption(
+            "One contract pays 100 dollars per index point. This is a what-if on the model, not a "
+            "prediction, and it is not investment advice."
+        )
+
+
+main, side = st.columns([7, 3])
+with main:
+    proof, real, own = st.tabs(["On simulated prices", "Since 1990", "My position"])
+    with proof:
+        simulation_tab()
+    with real:
+        history_tab()
+    with own:
+        position_tab()
+
+with side:
+    explain(
+        "HEDGE",
+        (
+            "How to read it",
+            "A trader who sells options and hedges the delta is betting on one thing: that the "
+            "index will move less than the price implied.\n\n"
+            "**Simulated prices.** We invent the market, so we know the true volatility. Set both "
+            "sliders to the same number and the average profit goes to about zero.\n\n"
+            "**Since 1990.** Every 21 trading days we sell a one-month at-the-money straddle. Old "
+            "option prices are not free, so we must **assume** the vol we sold at.\n\n"
+            "**Theta against gamma.** Every day the seller collects theta. Every move in the "
+            "index, up or down, costs gamma. What is left is mostly the gap between implied and "
+            "realised variance.\n\n"
+            "A vega loss does not come back as vega. If you hold to expiry, higher implied vol "
+            "means more theta to collect. If you must close early, the loss is final.",
+        ),
+        (
+            "Formula",
+            "$$\\text{P\\&L} \\approx \\sum \\tfrac{1}{2}\\Gamma S^2(\\sigma_{imp}^2 - "
+            "\\sigma_{real}^2)\\,dt$$\n\n**This is the heart of the project.** Once delta is "
+            "hedged, the direction of the index no longer matters. You earn the difference "
+            "between the variance you sold and the variance that happened, scaled by gamma.",
+        ),
+    )

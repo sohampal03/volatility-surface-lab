@@ -126,6 +126,12 @@ def test_the_whole_chain_accounts_for_every_quote(market):
     assert len(result.points) + sum(result.removed.values()) == len(market)
 
 
+def test_no_usable_quotes_gives_an_empty_result_not_an_error(market):
+    result = analyse(market.assign(bid=0.0), QUOTE_TS, TREASURIES, CONFIG)
+    assert result.forwards.empty
+    assert result.points.empty
+
+
 def test_an_expiry_with_only_calls_has_no_forward(market):
     calls = market[market["opt_type"] == "C"]
     result = analyse(calls, QUOTE_TS, TREASURIES, CONFIG)

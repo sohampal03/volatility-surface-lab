@@ -13,7 +13,13 @@ from vollab.config import load_config
 from vollab.data import fred, launch, storage, yahoo
 
 FIXTURES = Path(__file__).parent / "fixtures"
-FAST = {"attempts": 2, "backoff_seconds": 0, "pause_seconds": 0, "timeout_seconds": 1}
+FAST = {
+    "attempts": 2,
+    "backoff_seconds": 0,
+    "pause_seconds": 0,
+    "timeout_seconds": 1,
+    "min_usable_share": 0.5,
+}
 QUOTE_SECONDS = 1799074800
 OPTIONS = {"ticker": "^SPX", "target_days": [7, 30], "min_days": 5}
 
@@ -211,6 +217,30 @@ def test_a_database_from_before_vix_was_stored_still_works(tmp_path, snapshot):
         assert np.isnan(storage.latest_snapshot(db)[0]["vix"])
         storage.save_snapshot(db, snapshot)
         assert storage.latest_snapshot(db)[0]["vix"] == 18.0
+
+
+def test_a_download_with_almost_no_bids_does_not_replace_a_good_one(tmp_path, snapshot):
+    """After hours Yahoo can return a complete chain in which nearly every bid is zero."""
+    with storage.connect(tmp_path / "t.duckdb") as db:
+        good = storage.save_snapshot(db, snapshot)
+        snapshot.ts_utc = datetime(2027, 1, 5, 2, tzinfo=UTC)
+        snapshot.options = snapshot.options.assign(bid=0.0)
+        newest = storage.save_snapshot(db, snapshot)
+        assert storage.latest_snapshot(db, 0.5)[0]["snapshot_id"] == good
+        assert storage.latest_snapshot(db, 0.0)[0]["snapshot_id"] == newest
+
+
+def test_the_site_says_when_it_shows_an_older_snapshot(tmp_path, snapshot):
+    config = load_config() | {"database": tmp_path / "t.duckdb"}
+    with storage.connect(config["database"]) as db:
+        storage.save_snapshot(db, snapshot)
+        assert launch.read_saved(config).problems == []
+        snapshot.ts_utc = datetime(2027, 1, 5, 2, tzinfo=UTC)
+        snapshot.options = snapshot.options.assign(bid=0.0)
+        storage.save_snapshot(db, snapshot)
+    saved = launch.read_saved(config)
+    assert saved.snapshot["ts_utc"].day == 4
+    assert "04 Jan" in saved.problems[0]
 
 
 def test_newer_partial_snapshot_does_not_hide_a_complete_one(tmp_path, snapshot):

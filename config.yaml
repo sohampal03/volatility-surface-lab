@@ -13,6 +13,7 @@ download:
   backoff_seconds: 1.0    # doubles after each failed attempt
   timeout_seconds: 20
   max_quote_age_minutes: 30  # Yahoo is about 15 minutes late; warn if quotes are older
+  min_usable_share: 0.5      # skip downloads where fewer quotes have a live bid and ask
 
 history:
   start: "1990-01-01"

@@ -116,7 +116,7 @@ def main() -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name, draw in FIGURES.items():
         figure = draw(report)
-        figure.savefig(folder / f"{name}.png", dpi=150)
+        figure.savefig(folder / f"{name}.png", dpi=150, facecolor=figure.get_facecolor())
         plt.close(figure)
         log.info("Saved docs/figures/%s.png", name)
 

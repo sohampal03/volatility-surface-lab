@@ -65,6 +65,11 @@ def analyse(
 ) -> Analysis:
     """Run the whole chain: raw quotes, clean quotes, forwards, implied vols."""
     quotes, removed_first = usable_quotes(options, quote_ts, config["cleaning"])
+    if quotes.empty:
+        columns = ["expiry", "root", "strike", "opt_type", "k", "T", "iv_bid", "iv_mid", "iv_ask"]
+        empty = pd.DataFrame(columns=columns)
+        no_forwards = fit_forwards(quotes, config["forward"], yields)
+        return Analysis(quotes, no_forwards, empty, removed_first)
     forwards = fit_forwards(quotes, config["forward"], yields)
     points, removed_later = smile_points(quotes, forwards, config["cleaning"])
     return Analysis(quotes, forwards, points, removed_first | removed_later)

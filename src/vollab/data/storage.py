@@ -86,10 +86,23 @@ def save_history(db: duckdb.DuckDBPyConnection, table: str, rows: pd.DataFrame) 
     db.unregister("new_rows")
 
 
-def latest_snapshot(db: duckdb.DuckDBPyConnection) -> tuple[dict, pd.DataFrame] | None:
-    """Return the newest complete snapshot, or the newest partial one if none is complete."""
+def latest_snapshot(
+    db: duckdb.DuckDBPyConnection, min_usable_share: float = 0.0
+) -> tuple[dict, pd.DataFrame] | None:
+    """Return the newest snapshot that is worth showing.
+
+    A snapshot is preferred if at least ``min_usable_share`` of its quotes have a live bid and
+    ask. After hours Yahoo can return a full chain with almost no bids, which cannot be analysed.
+    Next, complete downloads are preferred to partial ones. Then the newest wins.
+    """
     header = db.execute(
-        "SELECT * FROM snapshots ORDER BY (status = 'complete') DESC, ts_utc DESC LIMIT 1"
+        """
+        SELECT s.* FROM snapshots s
+        JOIN (SELECT snapshot_id, avg((bid > 0 AND ask > bid)::INT) AS usable
+              FROM raw_options GROUP BY snapshot_id) USING (snapshot_id)
+        ORDER BY (usable >= ?) DESC, (status = 'complete') DESC, ts_utc DESC LIMIT 1
+        """,
+        [min_usable_share],
     ).df()
     if header.empty:
         return None
@@ -120,3 +133,9 @@ def load_rate(db: duckdb.DuckDBPyConnection, series: str) -> pd.DataFrame:
     return db.execute(
         "SELECT date, value FROM rates_daily WHERE series = ? ORDER BY date", [series]
     ).df()
+
+
+def newest_download(db: duckdb.DuckDBPyConnection) -> str | None:
+    """Return the id of the most recent download, usable or not."""
+    row = db.execute("SELECT max(snapshot_id) FROM snapshots").fetchone()
+    return row[0] if row else None

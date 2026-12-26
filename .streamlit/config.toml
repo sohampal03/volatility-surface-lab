@@ -1,6 +1,25 @@
 [theme]
-base = "light"
-primaryColor = "#257de0"
+base = "dark"
+primaryColor = "#f0a020"
+backgroundColor = "#0f0f10"
+secondaryBackgroundColor = "#1c1c1e"
+textColor = "#ededed"
+borderColor = "#2b2b2d"
+greenColor = "#4cc38a"
+redColor = "#e5484d"
+baseRadius = "4px"
+baseFontSize = 14
+font = "'IBM Plex Sans':https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap, sans-serif"
+codeFont = "'IBM Plex Mono':https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap, Menlo, monospace"
+headingFontWeights = 500
+headingFontSizes = ["24px", "18px", "15px"]
+dataframeBorderColor = "#2b2b2d"
+
+[theme.sidebar]
+backgroundColor = "#0a0a0b"
+
+[client]
+toolbarMode = "minimal"
 
 [server]
 address = "localhost"

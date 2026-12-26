@@ -90,6 +90,8 @@ def fit_forwards(
     quotes: pd.DataFrame, settings: dict[str, Any], yields: Mapping[str, float]
 ) -> pd.DataFrame:
     """Fit every smile separately. A smile is one (expiry, root)."""
+    if quotes.empty:
+        return pd.DataFrame(columns=["expiry", "root", "F", "DF", "T", "note"])
     return pd.DataFrame(
         [
             {"expiry": expiry, "root": root} | fit_forward(group, settings, yields)

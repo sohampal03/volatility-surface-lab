@@ -68,15 +68,25 @@ def refresh(config: dict[str, Any]) -> LaunchData:
 
 
 def read_saved(config: dict[str, Any], problems: list[str] | None = None) -> LaunchData:
-    """Read the newest good data that is already saved. Downloads nothing."""
+    """Read the newest good data that is already saved. Downloads nothing.
+
+    If the last download was not usable, an older one is returned and ``problems`` says so.
+    """
+    problems = list(problems or [])
     with storage.connect(config["database"]) as db:
-        latest = storage.latest_snapshot(db)
+        latest = storage.latest_snapshot(db, config["download"]["min_usable_share"])
         snapshot, options = latest if latest else (None, pd.DataFrame())
+        if snapshot and snapshot["snapshot_id"] != storage.newest_download(db):
+            quote_day = snapshot["quote_ts"].tz_convert("Europe/Paris")
+            problems.append(
+                "The last download had too few live quotes, which is normal outside US market "
+                f"hours. Showing the quotes from {quote_day:%d %b, %H:%M} Paris time instead."
+            )
         return LaunchData(
             snapshot=snapshot,
             options=options,
             yields=storage.latest_yields(db),
             history={t: storage.load_daily(db, t) for t in config["history"]["tickers"]},
             bill_rate=storage.load_rate(db, BILL_SERIES),
-            problems=problems or [],
+            problems=problems,
         )

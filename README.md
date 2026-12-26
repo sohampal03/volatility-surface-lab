@@ -5,21 +5,38 @@ extracts that forecast from real quotes, checks it for errors, and tests what ha
 it and hedge.
 
 I built it to learn how a volatility desk thinks, from a raw quote to an explained profit or loss.
-Every step is a page of a website that shows the idea, the formula and the result.
+It runs as a dark, keyboard-driven terminal in the browser. Every screen shows the result, how to read
+it and the formula behind it.
 
-![Implied volatility surface](docs/figures/surface.png)
+![The terminal, showing the volatility surface](docs/figures/terminal.jpg)
 
 ## The seven steps
 
-| Step | Question | Method |
+| Code | Question | Method |
 |---|---|---|
-| 1. Data | What are options trading at? | S&P 500 option chain, downloaded when the site opens |
-| 2. Pricing | What is an option worth? | Black-76, Black-Scholes-Merton, Greeks |
-| 3. Implied vol | What volatility does each price imply? | Forward from put-call parity, then a Newton search |
-| 4. Surface | Is there one consistent curve? | SVI fit, butterfly and calendar arbitrage checks |
-| 5. Desk measures | How would a trader sum it up? | At-the-money vol, 25-delta risk reversal and butterfly |
-| 6. Risk premium | Is implied vol usually too high? | VIX against the volatility that followed, since 1990 |
-| 7. Hedging lab | What does selling it earn? | Delta-hedged straddles with profit split by Greek |
+| `DATA` | What are options trading at? | S&P 500 option chain, downloaded when the site opens |
+| `OPT` | What is an option worth? | Black-76, Black-Scholes-Merton, Greeks |
+| `SMILE` | What volatility does each price imply? | Forward from put-call parity, then a Newton search |
+| `SURF` | Is there one consistent curve? | SVI fit, butterfly and calendar arbitrage checks |
+| `DESK` | How would a trader sum it up? | At-the-money vol, 25-delta risk reversal and butterfly |
+| `VRP` | Is implied vol usually too high? | VIX against the volatility that followed, since 1990 |
+| `HEDGE` | What does selling it earn? | Delta-hedged straddles with profit split by Greek |
+
+## Using the terminal
+
+Press `/` and type a command:
+
+| Type | What it does |
+|---|---|
+| `SURF` | Opens a screen |
+| `SMILE MAR27` | Opens a screen at an expiry |
+| `POS -1 7400 C MAR27` | Follows one sold 7,400 call on every screen |
+| `POS CLEAR` | Stops following it |
+
+- **Your position** is valued with the fitted smile. Each screen shows its price and Greeks, marks it
+  on the charts, and `HEDGE` shows what an index move would do to it, with and without a hedge.
+- **Click a dot** on `SMILE` to choose that option instead of typing it.
+- **Your notes, name and display** are kept in `data/profile.json` on your computer. Git ignores it.
 
 ## Results
 
@@ -48,6 +65,9 @@ History from January 1990 to December 2026.
 | Break-even option vol | 0.80 x VIX |
 | At-the-money vol measured in this snapshot | 0.79 x VIX |
 <!-- end -->
+
+### The surface
+![Implied volatility surface](docs/figures/surface.png)
 
 ### The smile and its fitted curve
 ![Smile and SVI fit](docs/figures/smile.png)
@@ -112,10 +132,10 @@ To run it again:
 ```
 
 <!-- computed:tests -->
-112 tests cover the maths, the data handling and the reports.
+153 tests cover the maths, the data handling and the reports.
 <!-- end -->
 
-They include Hull's published examples, put-call parity, Greeks against finite differences, prices
+They open every screen of the website, and include Hull's published examples, put-call parity, Greeks against finite differences, prices
 against QuantLib, recovery of known SVI curves, a published curve that contains arbitrage, and the
 gamma-theta formula on simulated prices.
 

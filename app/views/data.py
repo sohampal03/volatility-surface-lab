@@ -1,113 +1,142 @@
-"""Page 1: the raw option prices."""
+"""DATA: the raw option prices."""
+
+import html
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
-from common import (
-    BLUE,
-    ORANGE,
-    add_line,
-    expiry_labels,
-    load_once,
-    mark,
-    new_chart,
-    stop_without_data,
-)
+from common import expiry_labels, expiry_picker, explain, load_once, stop_without_data
+from theme import add_line, figures, lead, mark, new_chart, notice, panel, partner, show, table
 
 from vollab.config import load_config
 from vollab.data.yahoo import is_stale
 
-STRIKE_WINDOW = 0.10  # show strikes within 10% of the index level
+STRIKE_WINDOW = 0.10  # the chart shows strikes within 10% of the index level
 
 
-def price_chart(chain: pd.DataFrame, spot: float) -> go.Figure:
-    """Plot call and put mid prices against strike."""
-    figure = new_chart("Strike", "Mid price (index points)")
-    for option_type, name, colour in [("C", "Calls", BLUE), ("P", "Puts", ORANGE)]:
-        side = chain[chain["opt_type"] == option_type]
-        add_line(figure, side["strike"], side["mid"], name, colour, ",.1f")
-    mark(figure, spot, f"Index {spot:,.0f}")
-    figure.update_xaxes(tickformat=",.0f")
-    figure.update_yaxes(rangemode="tozero")
-    return figure
+def option_chain(quotes: pd.DataFrame, spot: float, rows: int) -> str:
+    """Return the classic screen: calls on the left, strikes in the middle, puts on the right."""
+    wide = quotes.pivot_table(
+        index="strike", columns="opt_type", values=["bid", "ask", "volume"], aggfunc="first"
+    )
+    nearest = int(abs(wide.index - spot).argmin())
+    wide = wide.iloc[max(nearest - rows // 2, 0) : nearest + rows // 2 + 1]
+    at_the_money = min(wide.index, key=lambda strike: abs(strike - spot))
+    position = st.session_state.profile.position
+    mine = position.strike if position and position.expiry == label else None
+
+    def cell(strike: float, field: str, option_type: str) -> str:
+        if (field, option_type) not in wide.columns:
+            return "<td></td>"
+        value = wide.loc[strike, (field, option_type)]
+        digits = ",.0f" if field == "volume" else ",.1f"
+        return f"<td>{'' if pd.isna(value) else format(value, digits)}</td>"
+
+    body = []
+    for strike in wide.index:
+        marks = [
+            name for name, on in (("atm", strike == at_the_money), ("mine", strike == mine)) if on
+        ]
+        calls = "".join(cell(strike, f, "C") for f in ("volume", "bid", "ask"))
+        puts = "".join(cell(strike, f, "P") for f in ("bid", "ask", "volume"))
+        body.append(
+            f'<tr class="{" ".join(marks)}">{calls}<td class="k">{strike:,.0f}</td>{puts}</tr>'
+        )
+    head = (
+        "<tr><th>Call volume</th><th>Bid</th><th>Ask</th><th class='k'>Strike</th>"
+        "<th>Bid</th><th>Ask</th><th>Put volume</th></tr>"
+    )
+    return f'<div class="wrap"><table class="t chain">{head}{"".join(body)}</table></div>'
 
 
-st.title("Implied volatility and delta hedging lab")
-st.write(
-    "Option prices contain a forecast: how much the market expects the S&P 500 to move. "
-    "This project extracts that forecast, checks it for errors, and tests what happens "
-    "when you sell it and hedge."
-)
-
-data = load_once()
-for problem in data.problems:
-    st.warning(problem)
 stop_without_data()
-
+data = load_once()
 snapshot, options = data.snapshot, data.options
-quote_time = snapshot["quote_ts"].tz_convert("Europe/Paris")
-market_open = snapshot["market_state"] == "REGULAR"
-max_age = load_config()["download"]["max_quote_age_minutes"]
-stale = is_stale(snapshot["ts_utc"], snapshot["quote_ts"], snapshot["market_state"], max_age)
-
-st.header("Step 1: the raw option prices")
-index_col, time_col = st.columns(2)
-count_col, status_col = st.columns(2)
-index_col.metric("S&P 500", f"{snapshot['spot']:,.2f}")
-time_col.metric("Index price time (Paris)", quote_time.strftime("%d %b, %H:%M"))
-count_col.metric("Option quotes", f"{len(options):,}")
-status_col.metric("Download", snapshot["status"].capitalize())
-
-if stale:
-    st.warning(
-        "The market is open, but Yahoo still shows old prices. This happens in the first half "
-        "hour of trading. Restart the site after 16:00 Paris time for reliable results."
-    )
-elif not market_open:
-    st.info(
-        "US markets were closed at this download, so bid-ask spreads can be wide. "
-        "For cleaner prices, launch the site between about 16:00 and 22:00 Paris time on a "
-        "US trading day."
-    )
-
 labels = expiry_labels(options)
-label = st.selectbox("Expiry", labels.unique())
-expiry_chain = options[labels == label]
-usable = expiry_chain[(expiry_chain["bid"] > 0) & (expiry_chain["ask"] > expiry_chain["bid"])]
-usable = usable.assign(mid=(usable["bid"] + usable["ask"]) / 2)
-near = usable[(usable["strike"] / snapshot["spot"] - 1).abs() <= STRIKE_WINDOW]
-
-st.plotly_chart(price_chart(near, snapshot["spot"]), width="stretch")
-st.caption(
-    f"{len(usable):,} of {len(expiry_chain):,} quotes for this expiry have a usable bid and ask. "
-    f"The chart shows strikes within {STRIKE_WINDOW:.0%} of the index."
-)
-st.markdown(
-    "**How to read it.** A call gains value as its strike falls and a put as its strike rises. "
-    "The two lines cross where the strike equals the **forward price**, because there "
-    "C - P = DF x (F - K) = 0. Step 3 uses this to find the forward from option prices alone."
-)
-with st.expander("See the raw quotes"):
-    st.dataframe(
-        usable[["contract_symbol", "strike", "opt_type", "bid", "ask", "mid", "volume"]],
-        hide_index=True,
+max_age = load_config()["download"]["max_quote_age_minutes"]
+if is_stale(snapshot["ts_utc"], snapshot["quote_ts"], snapshot["market_state"], max_age):
+    notice(
+        "The market is open, but Yahoo still shows old prices. This happens in the first half "
+        "hour of trading. Restart the site after 16:00 Paris time for reliable results",
+        "bad",
+    )
+elif snapshot["market_state"] != "REGULAR":
+    notice(
+        "US markets were closed at this download, so bid-ask spreads can be wide. For cleaner "
+        "prices, start the site between about 16:00 and 22:00 Paris time on a US trading day"
     )
 
-st.header("How the project works")
-st.markdown(
-    """
-| Step | Question it answers | Status |
-|---|---|---|
-| 1. Data | What are options trading at? | Built |
-| 2. Pricing | What is an option worth for a given volatility? | Built |
-| 3. Implied volatility | What volatility does each price imply? | Built |
-| 4. Smile and arbitrage | Is there one consistent curve through the points? | Built |
-| 5. Desk measures | How would a trader summarise the surface? | Built |
-| 6. Risk premium | Is implied volatility usually higher than what happens? | Built |
-| 7. Hedging lab | What do you earn by selling options and hedging? | Built |
-"""
-)
-st.caption(
-    "Data: Yahoo Finance and FRED, for personal and educational use. Downloaded only when the "
-    "site launches."
-)
+main, side = st.columns([7, 3])
+with main:
+    pick, count = st.columns([2, 1])
+    with pick:
+        label = expiry_picker(list(labels.unique()), labels.iloc[0])
+    with count:
+        rows = st.segmented_control("Strikes shown", [10, 20, 40], default=20, key="chain_rows")
+    chain = options[labels == label]
+    usable = chain[(chain["bid"] > 0) & (chain["ask"] > chain["bid"])]
+    usable = usable.assign(mid=(usable["bid"] + usable["ask"]) / 2)
+
+    with panel("Option chain", f"{len(usable):,} of {len(chain):,} quotes have a live bid and ask"):
+        if usable.empty:
+            notice("No live quotes for this expiry")
+        else:
+            st.html(option_chain(usable, snapshot["spot"], rows or 20))
+
+    near = usable[(usable["strike"] / snapshot["spot"] - 1).abs() <= STRIKE_WINDOW]
+    with panel("Call and put prices", f"Strikes within {STRIKE_WINDOW:.0%} of the index"):
+        chart = new_chart("Strike", "Mid price (index points)", 280)
+        for option_type, name, colour in [("C", "Calls", lead()), ("P", "Puts", partner())]:
+            one = near[near["opt_type"] == option_type]
+            add_line(chart, one["strike"], one["mid"], name, colour, ",.1f")
+        mark(chart, snapshot["spot"], f"Index {snapshot['spot']:,.0f}")
+        chart.update_xaxes(tickformat=",.0f")
+        show(chart, "prices")
+
+    with st.expander("All quotes for this expiry"):
+        st.dataframe(
+            usable[["contract_symbol", "strike", "opt_type", "bid", "ask", "mid", "volume"]],
+            hide_index=True,
+        )
+
+with side:
+    with panel("This download"):
+        figures(
+            [
+                ("Option quotes", f"{len(options):,}"),
+                ("Expiries", f"{labels.nunique()}"),
+                ("Download", html.escape(snapshot["status"].capitalize())),
+            ]
+        )
+    explain(
+        "DATA",
+        (
+            "How to read it",
+            "Option prices contain a forecast: how much the market expects the S&P 500 to move.\n\n"
+            "A call gains value as its strike falls and a put as its strike rises. The two lines "
+            "cross where the strike equals the **forward price**. The underlined row in the chain "
+            "is the strike nearest the index.",
+        ),
+        (
+            "Formula",
+            "Put-call parity:\n\n$$C - P = DF\\,(F - K)$$\n\nWhen $K = F$ the right side is zero, "
+            "so the call and the put cost the same. `SMILE` uses this to find the forward from "
+            "option prices alone.",
+        ),
+    )
+    with panel("How the project works"):
+        table(
+            pd.DataFrame(
+                [
+                    ("DATA", "What are options trading at?"),
+                    ("OPT", "What is an option worth for a given volatility?"),
+                    ("SMILE", "What volatility does each price imply?"),
+                    ("SURF", "Is there one consistent curve through the points?"),
+                    ("DESK", "How would a trader summarise the surface?"),
+                    ("VRP", "Is implied volatility usually higher than what happens?"),
+                    ("HEDGE", "What do you earn by selling options and hedging?"),
+                ],
+                columns=["Code", "Question it answers"],
+            ),
+            words=True,
+        )
+st.caption("Data from Yahoo Finance and FRED, for personal and educational use")
