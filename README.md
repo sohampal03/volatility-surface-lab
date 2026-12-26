@@ -1,11 +1,11 @@
-# vollab: implied volatility surface and delta-hedging lab
+# Volatility surface lab
 
 Option prices contain a forecast of how much the market expects the S&P 500 to move. This project
 extracts that forecast from real quotes, checks it for errors, and tests what happens when you sell
 it and hedge.
 
 I built it to learn how a volatility desk thinks, from a raw quote to an explained profit or loss.
-It runs as a dark, keyboard-driven terminal in the browser. Every screen shows the result, how to read
+It runs as a dark, keyboard-driven terminal in the browser, called `vollab`. Every screen shows the result, how to read
 it and the formula behind it.
 
 ![The terminal, showing the volatility surface](docs/figures/terminal.jpg)
@@ -103,6 +103,8 @@ is proven. The profit is not.**
 Needs Python 3.11 or newer.
 
 ```bash
+git clone https://github.com/sohampal03/volatility-surface-lab.git
+cd volatility-surface-lab
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev,report]"
 .venv/bin/streamlit run app/streamlit_app.py
