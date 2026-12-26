@@ -85,7 +85,9 @@ Sellers of volatility win often and a little, and lose rarely and a lot.
 
 For a delta-hedged short straddle with (positive) option gamma Γ, theory says:
 
-$$\text{P\&L} \approx \sum \tfrac{1}{2}\,\Gamma S^2\,(\sigma_{\text{implied}}^2 - \sigma_{\text{realised}}^2)\,dt$$
+```math
+\text{P\&L} \approx \sum \tfrac{1}{2}\,\Gamma S^2\,(\sigma_{\text{implied}}^2 - \sigma_{\text{realised}}^2)\,dt
+```
 
 The small gap at low volatility comes from hedging once a day. A test shows it vanishes as the steps
 get shorter.
